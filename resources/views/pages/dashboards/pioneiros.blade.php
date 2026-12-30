@@ -13,7 +13,7 @@
                     Gestão · Comunidade
                 </div>
                 <h1 class="text-xl font-bold text-[#1E3A5F]">Progresso dos Pioneiros</h1>
-                <p class="text-xs sm:text-sm text-[#1D4ED8] mt-0.5">{{ count($pioneiros) }} pioneiros registados</p>
+                <p class="text-xs sm:text-sm text-[#1D4ED8] mt-0.5">{{ count($pioneiros) }} pioneiros registados · {{ $totalRefsAll }} objetivos educativos</p>
             </div>
         </div>
 
@@ -23,12 +23,18 @@
             </div>
         @endif
 
+        @if ($errors->any())
+            <div class="mb-6 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl px-4 py-3">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
         <div class="bg-white rounded-[20px] sm:rounded-[24px] shadow-sm border border-[#BFDBFE] p-4 sm:p-6">
 
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center justify-between gap-3 mb-4">
                 <h3 class="text-xs sm:text-sm font-bold text-[#1E3A5F] uppercase tracking-widest">Tabela de Progresso</h3>
                 <button type="button" onclick="document.getElementById('form-novo-pioneiro').classList.toggle('hidden')"
-                        class="inline-flex items-center gap-1.5 bg-[#1E3A5F] hover:bg-[#16324D] text-white text-xs font-semibold px-3 py-2 rounded-xl transition-colors">
+                        class="inline-flex items-center gap-1.5 bg-[#1E3A5F] hover:bg-[#16324D] text-white text-xs font-semibold px-3 py-2 rounded-xl transition-colors shrink-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                     </svg>
@@ -36,7 +42,35 @@
                 </button>
             </div>
 
-            {{-- FORMULÁRIO --}}
+            {{-- LEGENDA DE CORES --}}
+            <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-5 px-3.5 py-2.5 rounded-2xl bg-[#EFF6FF] border border-[#BFDBFE]">
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#1D4ED8]">Legenda:</span>
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-md border-2 border-gray-300 bg-white inline-flex items-center justify-center shrink-0"></span>
+                        <span class="text-xs font-medium text-[#1E3A5F]">Não feito</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-md border-2 border-amber-500 bg-amber-400 inline-flex items-center justify-center shrink-0"></span>
+                        <span class="text-xs font-medium text-[#1E3A5F]">Incompleto</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-md border-2 border-green-600 bg-green-600 inline-flex items-center justify-center shrink-0">
+                            <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                            </svg>
+                        </span>
+                        <span class="text-xs font-medium text-[#1E3A5F]">Completo</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-5 h-5 rounded-md border-2 border-gray-300 bg-white ring-2 ring-offset-1 ring-indigo-500 inline-flex items-center justify-center shrink-0"></span>
+                        <span class="text-xs font-medium text-[#1E3A5F]">Alterado (por gravar)</span>
+                    </div>
+                </div>
+                <p class="text-[11px] text-[#1D4ED8]">Clica num desafio para alternar: Não feito → Incompleto → Completo</p>
+            </div>
+
+            {{-- FORMULÁRIO ADICIONAR --}}
             <form id="form-novo-pioneiro" method="POST" action="{{ route('comunidade.pioneiros-gestao.store-user') }}"
                   class="hidden flex flex-col sm:flex-row sm:items-end gap-3 mb-6 bg-[#EFF6FF] border border-[#BFDBFE] rounded-2xl p-4">
                 @csrf
@@ -50,52 +84,45 @@
                 </button>
             </form>
 
-            <!-- VISTA MOBILE EM CARTÕES (Exibida apenas abaixo de md) -->
-            <div class="block md:hidden space-y-3 mb-6">
+            <!-- VISTA MOBILE EM CARTÕES -->
+            <div class="block md:hidden space-y-3 mb-20">
                 @forelse($pioneiros as $pioneiro)
                     @php
-                        $refsDoUser = $matriz[$pioneiro->id] ?? [];
-                        $totalUser = count($refsDoUser);
+                        $estadosDoUser = $matriz[$pioneiro->id] ?? [];
+                        $totalCompletos = collect($estadosDoUser)->filter(fn ($s) => $s === 'approved')->count();
+                        $totalIncompletos = collect($estadosDoUser)->filter(fn ($s) => $s === 'incomplete')->count();
                         $initials = collect(explode(' ', trim($pioneiro->name)))->filter()->map(fn($w) => mb_substr($w, 0, 1))->take(2)->implode('');
-                        $pEtapas = $progressoEtapas[$pioneiro->id] ?? null;
-                        $etapasConcluidas = $pEtapas['etapas_concluidas'] ?? 0;
-                        $catAtiva = $pioneiro->categoria_ativa ?? 1;
                     @endphp
-                    <div x-data="{ open: false }" class="user-card border border-[#BFDBFE] bg-[#EFF6FF] rounded-2xl p-3.5">
-                        <div class="flex items-center justify-between cursor-pointer">
-                            <div class="flex items-center gap-3">
+                    <div x-data="{ open: false }" class="user-card border border-[#BFDBFE] bg-[#EFF6FF] rounded-2xl p-3.5" data-user-card="{{ $pioneiro->id }}">
+                        <div class="flex items-center justify-between gap-2">
+                            <div @click="open = !open" class="flex items-center gap-3 min-w-0 flex-1 cursor-pointer">
                                 <div class="w-9 h-9 rounded-full bg-[#1E3A5F] text-white flex items-center justify-center text-xs font-bold shrink-0">
                                     {{ strtoupper($initials) ?: '?' }}
                                 </div>
-                                <div>
-                                    <h4 class="text-sm font-bold text-[#1E3A5F]">{{ $pioneiro->name }}</h4>
-                                    <p class="text-xs text-[#1D4ED8] font-medium mt-0.5">Progresso: <span class="valor-total font-bold text-[#2563EB]">{{ $totalUser }}/{{ $totalRefsAll }}</span></p>
-                                    <div class="mt-1 flex items-center gap-1.5">
-                                        @if($etapasConcluidas >= 3)
-                                            <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-100 text-[10px] font-bold px-1.5 py-0.5 rounded-full">🏆 Mérito</span>
-                                        @elseif($etapasConcluidas == 2)
-                                            <span class="inline-flex items-center gap-1 text-blue-700 bg-blue-100 text-[10px] font-bold px-1.5 py-0.5 rounded-full">⭐ Etapa 2</span>
-                                        @elseif($etapasConcluidas == 1)
-                                            <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-100 text-[10px] font-bold px-1.5 py-0.5 rounded-full">✓ Etapa 1</span>
-                                        @else
-                                            <span class="text-gray-400 text-[10px]">Etapa 1 em curso</span>
-                                        @endif
+                                <div class="min-w-0">
+                                    <h4 class="text-sm font-bold text-[#1E3A5F] truncate">{{ $pioneiro->name }}</h4>
+                                    <div class="flex items-center gap-2 mt-0.5 flex-wrap">
+                                        <p class="text-xs text-[#1D4ED8] font-medium">
+                                            Completos: <span class="valor-total font-bold text-green-700">{{ $totalCompletos }}/{{ $totalRefsAll }}</span>
+                                        </p>
+                                        <span class="valor-incompleto text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 {{ $totalIncompletos > 0 ? '' : 'hidden' }}">
+                                            {{ $totalIncompletos }} inc.
+                                        </span>
                                     </div>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <div @click.stop class="shrink-0">
-                                    <select class="select-categoria text-[11px] py-1 px-2 rounded-lg font-bold border border-[#BFDBFE] bg-white text-[#1E3A5F] focus:ring-1 focus:ring-[#2563EB] cursor-pointer"
-                                            data-user="{{ $pioneiro->id }}"
-                                            data-route="{{ route('comunidade.pioneiros-gestao.set-categoria') }}"
-                                            title="Selecionar Categoria Ativa">
-                                        <option value="1" {{ $catAtiva == 1 ? 'selected' : '' }}>Cat. 1</option>
-                                        <option value="2" {{ $catAtiva == 2 ? 'selected' : '' }}>Cat. 2</option>
-                                        <option value="3" {{ $catAtiva == 3 ? 'selected' : '' }}>Cat. 3</option>
-                                    </select>
-                                </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button"
+                                        class="btn-editar-nome p-1.5 rounded-lg bg-white border border-[#BFDBFE] text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors"
+                                        data-action="{{ route('comunidade.pioneiros-gestao.update-user', $pioneiro->id) }}"
+                                        data-nome="{{ $pioneiro->name }}"
+                                        title="Editar nome">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                    </svg>
+                                </button>
                                 <div @click="open = !open" class="flex items-center gap-1 cursor-pointer">
-                                    <span class="text-[10px] uppercase font-bold text-[#1D4ED8]" x-text="open ? 'Fechar' : 'Etapas'"></span>
+                                    <span class="text-[10px] uppercase font-bold text-[#1D4ED8]" x-text="open ? 'Fechar' : 'Abrir'"></span>
                                     <div class="w-6 h-6 rounded-full bg-white border border-[#BFDBFE] flex items-center justify-center text-[#1D4ED8] transition-transform duration-200" :class="{ 'rotate-180': open }">
                                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
@@ -116,24 +143,35 @@
                                     <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
                                         @foreach($cat['refs'] as $ref)
                                             @php
-                                                $marcado = in_array($ref, $refsDoUser, true);
-                                                $catDoRef = $refCategorias[$ref] ?? 1;
-                                                $bloqueado = $catDoRef !== $catAtiva;
+                                                $estado = $estadosDoUser[$ref] ?? 'none';
+                                                $btnClasses = match ($estado) {
+                                                    'approved' => 'bg-green-600 border-green-600 text-white',
+                                                    'incomplete' => 'bg-amber-400 border-amber-500 text-amber-950',
+                                                    default => 'bg-white border-gray-300 text-gray-500',
+                                                };
+                                                $estadoLabel = match ($estado) {
+                                                    'approved' => 'Completo',
+                                                    'incomplete' => 'Incompleto',
+                                                    default => 'Não feito',
+                                                };
                                             @endphp
-                                            <label class="cel-objetivo flex items-center justify-center gap-1 p-2 rounded-lg border border-gray-100 bg-[#EFF6FF]/50 transition-all {{ $bloqueado ? 'opacity-30 bg-gray-100/70 pointer-events-none' : 'cursor-pointer active:scale-95' }}"
-                                                   title="{{ $bloqueado ? 'Bloqueado: Categoria ' . $catDoRef : '' }}">
-                                                <input type="checkbox"
-                                                       class="toggle-objetivo w-4 h-4 cursor-pointer rounded"
-                                                       style="accent-color: {{ $cat['color'] }};"
-                                                       data-user="{{ $pioneiro->id }}"
-                                                       data-ref="{{ $ref }}"
-                                                       data-categoria="{{ $catDoRef }}"
-                                                       data-original="{{ $marcado ? '1' : '0' }}"
-                                                    {{ $marcado ? 'checked' : '' }}
-                                                    {{ $bloqueado ? 'disabled' : '' }}>
+                                            <button type="button"
+                                                    class="estado-objetivo-wrapper flex items-center justify-center gap-1.5 p-2 rounded-lg border border-gray-200 bg-[#EFF6FF]/60 hover:bg-[#DBEAFE]/60 transition-all active:scale-95 cursor-pointer"
+                                                    data-user="{{ $pioneiro->id }}"
+                                                    data-ref="{{ $ref }}"
+                                                    data-state="{{ $estado }}"
+                                                    data-original="{{ $estado }}"
+                                                    data-variant="mobile"
+                                                    title="{{ $ref }}: {{ $estadoLabel }}">
+                                                <span class="estado-box w-5 h-5 rounded-md border-2 inline-flex items-center justify-center shrink-0 transition-colors {{ $btnClasses }}">
+                                                    @if($estado === 'approved')
+                                                        <svg class="w-3.5 h-3.5 text-white" viewBox="0 0 20 20" fill="currentColor">
+                                                            <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                        </svg>
+                                                    @endif
+                                                </span>
                                                 <span class="text-xs font-bold text-[#1E3A5F]">{{ $ref }}</span>
-                                                <span class="text-[9px] px-1 rounded bg-black/5 font-semibold text-gray-500">C{{ $catDoRef }}</span>
-                                            </label>
+                                            </button>
                                         @endforeach
                                     </div>
                                 </div>
@@ -145,14 +183,13 @@
                 @endforelse
             </div>
 
-            <!-- VISTA EM TABELA MATRIZ PARA DESKTOP (Exibida a partir de md) -->
+            <!-- VISTA EM TABELA MATRIZ PARA DESKTOP -->
             <div class="hidden md:block overflow-auto -mx-2 max-h-[640px] border border-[#BFDBFE] rounded-xl">
                 <table class="border-collapse text-sm min-w-full">
                     <thead>
                     <tr>
-                        <th rowspan="2" class="sticky top-0 left-0 z-30 bg-[#EFF6FF] border-b border-r border-[#BFDBFE] px-3 py-2 text-left text-xs font-bold text-[#1D4ED8] uppercase whitespace-nowrap min-w-[160px]">Nome</th>
-                        <th rowspan="2" class="sticky top-0 z-20 bg-[#EFF6FF] border-b border-r border-[#BFDBFE] px-2 py-2 text-center text-xs font-bold text-[#1D4ED8] uppercase whitespace-nowrap min-w-[155px]">Etapa / Cat.</th>
-                        <th rowspan="2" class="sticky top-0 z-20 bg-[#EFF6FF] border-b border-r-2 border-[#BFDBFE] px-2 py-2 text-center text-xs font-bold text-[#1D4ED8] uppercase whitespace-nowrap">Total</th>
+                        <th rowspan="2" class="sticky top-0 left-0 z-30 bg-[#EFF6FF] border-b border-r border-[#BFDBFE] px-3 py-2 text-left text-xs font-bold text-[#1D4ED8] uppercase whitespace-nowrap min-w-[200px]">Nome</th>
+                        <th rowspan="2" class="sticky top-0 z-20 bg-[#EFF6FF] border-b border-r-2 border-[#BFDBFE] px-3 py-2 text-center text-xs font-bold text-[#1D4ED8] uppercase whitespace-nowrap min-w-[82px]">Total</th>
                         @foreach($categorias as $cat)
                             <th colspan="{{ count($cat['refs']) }}"
                                 class="sticky top-0 z-10 border-b border-r-2 border-[#BFDBFE] px-2 py-1.5 text-center text-[10px] font-bold uppercase tracking-wide"
@@ -164,10 +201,8 @@
                     <tr>
                         @foreach($categorias as $cat)
                             @foreach($cat['refs'] as $ref)
-                                @php $catDoRef = $refCategorias[$ref] ?? 1; @endphp
-                                <th class="sticky z-10 bg-[#F8FAFF] border-b border-r border-[#DBEAFE] px-1 py-1 text-center text-[10px] font-semibold text-[#1D4ED8] w-9" style="top: 33px;">
-                                    <div>{{ $ref }}</div>
-                                    <div class="text-[8px] font-bold text-gray-400">C{{ $catDoRef }}</div>
+                                <th class="sticky z-10 bg-[#F8FAFF] border-b border-r border-[#DBEAFE] px-1 py-1.5 text-center text-[10px] font-semibold text-[#1D4ED8] w-10" style="top: 31px;">
+                                    {{ $ref }}
                                 </th>
                             @endforeach
                         @endforeach
@@ -176,64 +211,69 @@
                     <tbody>
                     @forelse($pioneiros as $pioneiro)
                         @php
-                            $refsDoUser = $matriz[$pioneiro->id] ?? [];
-                            $totalUser = count($refsDoUser);
-                            $pEtapas = $progressoEtapas[$pioneiro->id] ?? null;
-                            $etapasConcluidas = $pEtapas['etapas_concluidas'] ?? 0;
-                            $catAtiva = $pioneiro->categoria_ativa ?? 1;
+                            $estadosDoUser = $matriz[$pioneiro->id] ?? [];
+                            $totalCompletos = collect($estadosDoUser)->filter(fn ($s) => $s === 'approved')->count();
+                            $totalIncompletos = collect($estadosDoUser)->filter(fn ($s) => $s === 'incomplete')->count();
                         @endphp
-                        <tr class="user-card hover:bg-[#EFF6FF] transition-colors">
+                        <tr class="user-card hover:bg-[#EFF6FF] transition-colors" data-user-card="{{ $pioneiro->id }}">
                             <td class="sticky left-0 z-10 bg-white border-b border-r border-[#BFDBFE] px-3 py-2 text-[#1E3A5F] font-medium whitespace-nowrap">
-                                {{ $pioneiro->name }}
-                            </td>
-                            <td class="border-b border-r border-[#BFDBFE] px-2 py-2 text-center whitespace-nowrap bg-white/70">
-                                <select class="select-categoria text-xs py-1 px-2 rounded-lg font-bold border border-[#BFDBFE] bg-[#EFF6FF] text-[#1E3A5F] focus:ring-1 focus:ring-[#2563EB] cursor-pointer"
-                                        data-user="{{ $pioneiro->id }}"
-                                        data-route="{{ route('comunidade.pioneiros-gestao.set-categoria') }}">
-                                    <option value="1" {{ $catAtiva == 1 ? 'selected' : '' }}>Etapa 1 (Cat. 1)</option>
-                                    <option value="2" {{ $catAtiva == 2 ? 'selected' : '' }}>Etapa 2 (Cat. 2)</option>
-                                    <option value="3" {{ $catAtiva == 3 ? 'selected' : '' }}>Etapa 3 (Cat. 3)</option>
-                                </select>
-                                <div class="mt-1 flex items-center justify-center gap-1 text-[10px] font-bold">
-                                    @if($etapasConcluidas >= 3)
-                                        <span class="inline-flex items-center gap-1 text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">🏆 Mérito</span>
-                                    @elseif($etapasConcluidas == 2)
-                                        <span class="inline-flex items-center gap-1 text-blue-700 bg-blue-100 px-1.5 py-0.5 rounded-full">⭐ Etapa 2</span>
-                                    @elseif($etapasConcluidas == 1)
-                                        <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded-full">✓ Etapa 1</span>
-                                    @else
-                                        <span class="text-gray-400 font-normal">Etapa 1 em curso</span>
-                                    @endif
+                                <div class="flex items-center justify-between gap-2">
+                                    <span>{{ $pioneiro->name }}</span>
+                                    <button type="button"
+                                            class="btn-editar-nome p-1 rounded-lg text-[#1D4ED8]/70 hover:text-[#1E3A5F] hover:bg-[#DBEAFE] transition-colors shrink-0"
+                                            data-action="{{ route('comunidade.pioneiros-gestao.update-user', $pioneiro->id) }}"
+                                            data-nome="{{ $pioneiro->name }}"
+                                            title="Editar nome">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                                        </svg>
+                                    </button>
                                 </div>
                             </td>
-                            <td class="border-b border-r-2 border-[#BFDBFE] px-2 py-2 text-center font-semibold text-[#1E3A5F] whitespace-nowrap valor-total">
-                                {{ $totalUser }}/{{ $totalRefsAll }}
+                            <td class="border-b border-r-2 border-[#BFDBFE] px-2 py-2 text-center whitespace-nowrap">
+                                <div class="font-bold text-[#1E3A5F] valor-total">{{ $totalCompletos }}/{{ $totalRefsAll }}</div>
+                                <div class="valor-incompleto text-[10px] font-bold text-amber-700 {{ $totalIncompletos > 0 ? '' : 'hidden' }}">
+                                    {{ $totalIncompletos }} inc.
+                                </div>
                             </td>
                             @foreach($categorias as $cat)
                                 @foreach($cat['refs'] as $ref)
                                     @php
-                                        $marcado = in_array($ref, $refsDoUser, true);
-                                        $catDoRef = $refCategorias[$ref] ?? 1;
-                                        $bloqueado = $catDoRef !== $catAtiva;
+                                        $estado = $estadosDoUser[$ref] ?? 'none';
+                                        $btnClasses = match ($estado) {
+                                            'approved' => 'bg-green-600 border-green-600 hover:bg-green-700',
+                                            'incomplete' => 'bg-amber-400 border-amber-500 hover:bg-amber-500',
+                                            default => 'bg-white border-gray-300 hover:border-gray-400',
+                                        };
+                                        $estadoLabel = match ($estado) {
+                                            'approved' => 'Completo',
+                                            'incomplete' => 'Incompleto',
+                                            default => 'Não feito',
+                                        };
                                     @endphp
-                                    <td class="border-b border-r border-[#DBEAFE] text-center cel-objetivo transition-opacity {{ $bloqueado ? 'opacity-30 bg-gray-50/70 pointer-events-none' : '' }}"
-                                        title="{{ $bloqueado ? 'Bloqueado: selecione a Categoria ' . $catDoRef . ' para editar' : '' }}">
-                                        <input type="checkbox"
-                                               class="toggle-objetivo w-4 h-4 cursor-pointer"
-                                               style="accent-color: {{ $cat['color'] }};"
-                                               data-user="{{ $pioneiro->id }}"
-                                               data-ref="{{ $ref }}"
-                                               data-categoria="{{ $catDoRef }}"
-                                               data-original="{{ $marcado ? '1' : '0' }}"
-                                               {{ $marcado ? 'checked' : '' }}
-                                               {{ $bloqueado ? 'disabled' : '' }}>
+                                    <td class="border-b border-r border-[#DBEAFE] text-center p-1.5 cel-objetivo">
+                                        <button type="button"
+                                                class="estado-objetivo estado-box w-6 h-6 rounded-md border-2 inline-flex items-center justify-center transition-all cursor-pointer active:scale-90 {{ $btnClasses }}"
+                                                data-user="{{ $pioneiro->id }}"
+                                                data-ref="{{ $ref }}"
+                                                data-state="{{ $estado }}"
+                                                data-original="{{ $estado }}"
+                                                data-variant="desktop"
+                                                title="{{ $ref }}: {{ $estadoLabel }}"
+                                                aria-label="{{ $pioneiro->name }} - {{ $ref }}: {{ $estadoLabel }}">
+                                            @if($estado === 'approved')
+                                                <svg class="w-4 h-4 text-white" viewBox="0 0 20 20" fill="currentColor">
+                                                    <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                </svg>
+                                            @endif
+                                        </button>
                                     </td>
                                 @endforeach
                             @endforeach
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ 3 + $totalRefsAll }}" class="py-10 text-center text-sm text-[#1D4ED8]">
+                            <td colspan="{{ 2 + $totalRefsAll }}" class="py-10 text-center text-sm text-[#1D4ED8]">
                                 Ainda não há pioneiros registados. Usa o botão "Adicionar Pioneiro" acima.
                             </td>
                         </tr>
@@ -242,7 +282,7 @@
                 </table>
             </div>
 
-            {{-- BARRA DE AÇÃO (FIXA AO FUNDO EM MOBILE QUANDO HÁ ALTERAÇÕES) --}}
+            {{-- BARRA DE AÇÃO FIXA --}}
             <div class="fixed md:static bottom-4 left-4 right-4 z-40 bg-white md:bg-transparent p-3 md:p-0 rounded-2xl md:rounded-none shadow-lg md:shadow-none border border-[#BFDBFE] md:border-none flex items-center justify-between gap-3 mt-4">
                 <p id="alteracoes-info" class="text-xs text-[#1D4ED8] font-medium">Sem alterações por gravar.</p>
                 <button type="button" id="btn-guardar-alteracoes" disabled
@@ -256,117 +296,175 @@
         </div>
     </div>
 
+    {{-- MODAL EDITAR NOME --}}
+    <div id="modal-editar-nome" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+        <div class="bg-white rounded-2xl shadow-xl border border-[#BFDBFE] w-full max-w-md p-5 sm:p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-base font-bold text-[#1E3A5F]">Editar nome do pioneiro</h3>
+                <button type="button" onclick="fecharModalEditarNome()" class="text-[#1D4ED8] hover:text-[#1E3A5F] p-1 rounded-lg hover:bg-[#DBEAFE]">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <form id="form-editar-nome" method="POST" action="">
+                @csrf
+                @method('PUT')
+                <div class="mb-4">
+                    <label for="input-editar-nome" class="block text-xs font-bold text-[#1D4ED8] uppercase tracking-wider mb-1.5">Nome</label>
+                    <input id="input-editar-nome" type="text" name="nome" required maxlength="255"
+                           class="w-full rounded-xl border-[#BFDBFE] bg-white text-[#1E3A5F] text-sm focus:border-[#2563EB] focus:ring-[#2563EB]">
+                </div>
+                <div class="flex items-center justify-end gap-2">
+                    <button type="button" onclick="fecharModalEditarNome()"
+                            class="px-4 py-2 rounded-xl border border-[#BFDBFE] text-[#1E3A5F] text-xs font-semibold hover:bg-[#EFF6FF] transition-colors">
+                        Cancelar
+                    </button>
+                    <button type="submit"
+                            class="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors">
+                        Guardar nome
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script>
+        function fecharModalEditarNome() {
+            document.getElementById('modal-editar-nome')?.classList.add('hidden');
+        }
+
         document.addEventListener('DOMContentLoaded', function () {
             const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
             const btnGuardar = document.getElementById('btn-guardar-alteracoes');
             const infoAlteracoes = document.getElementById('alteracoes-info');
             const pendentes = new Map();
 
+            const ordemEstados = ['none', 'incomplete', 'approved'];
+            const labelsEstados = {
+                none: 'Não feito',
+                incomplete: 'Incompleto',
+                approved: 'Completo',
+            };
+            const checkSvgDesktop = '<svg class="w-4 h-4 text-white" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>';
+            const checkSvgMobile = '<svg class="w-3.5 h-3.5 text-white" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" /></svg>';
+
+            // Modal editar nome
+            const modalEditar = document.getElementById('modal-editar-nome');
+            const formEditar = document.getElementById('form-editar-nome');
+            const inputEditar = document.getElementById('input-editar-nome');
+
+            document.querySelectorAll('.btn-editar-nome').forEach(function (btn) {
+                btn.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    formEditar.action = btn.dataset.action;
+                    inputEditar.value = btn.dataset.nome;
+                    modalEditar.classList.remove('hidden');
+                    setTimeout(() => {
+                        inputEditar.focus();
+                        inputEditar.select();
+                    }, 50);
+                });
+            });
+
+            modalEditar.addEventListener('click', function (e) {
+                if (e.target === modalEditar) fecharModalEditarNome();
+            });
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'Escape') fecharModalEditarNome();
+            });
+
             function atualizarBarra() {
                 const n = pendentes.size;
                 btnGuardar.disabled = n === 0;
                 infoAlteracoes.textContent = n === 0
                     ? 'Sem alterações por gravar.'
-                    : n + ' etapa(s) por gravar.';
+                    : n + ' desafio(s) por gravar.';
             }
 
-            document.querySelectorAll('.toggle-objetivo').forEach(function (checkbox) {
-                checkbox.addEventListener('change', function () {
-                    const userId = checkbox.dataset.user;
-                    const ref = checkbox.dataset.ref;
-                    const original = checkbox.dataset.original === '1';
+            function aplicarVisualBotao(el, estado, alterado) {
+                el.dataset.state = estado;
+                el.title = el.dataset.ref + ': ' + labelsEstados[estado];
+
+                const isMobile = el.dataset.variant === 'mobile';
+                const box = isMobile ? el.querySelector('.estado-box') : el;
+
+                box.classList.remove(
+                    'bg-white', 'border-gray-300', 'hover:border-gray-400',
+                    'bg-amber-400', 'border-amber-500', 'hover:bg-amber-500', 'text-amber-950',
+                    'bg-green-600', 'border-green-600', 'hover:bg-green-700', 'text-white',
+                    'ring-2', 'ring-offset-1', 'ring-indigo-500'
+                );
+
+                if (estado === 'approved') {
+                    box.classList.add('bg-green-600', 'border-green-600', 'text-white');
+                    if (!isMobile) box.classList.add('hover:bg-green-700');
+                    box.innerHTML = isMobile ? checkSvgMobile : checkSvgDesktop;
+                } else if (estado === 'incomplete') {
+                    box.classList.add('bg-amber-400', 'border-amber-500');
+                    if (!isMobile) box.classList.add('hover:bg-amber-500');
+                    box.innerHTML = '';
+                } else {
+                    box.classList.add('bg-white', 'border-gray-300');
+                    if (!isMobile) box.classList.add('hover:border-gray-400');
+                    box.innerHTML = '';
+                }
+
+                if (alterado) {
+                    box.classList.add('ring-2', 'ring-offset-1', 'ring-indigo-500');
+                }
+            }
+
+            function atualizarContadores(userId) {
+                document.querySelectorAll('.user-card[data-user-card="' + userId + '"]').forEach(function (card) {
+                    const botoes = card.querySelectorAll('[data-user="' + userId + '"][data-ref]');
+                    const total = botoes.length;
+                    let completos = 0;
+                    let incompletos = 0;
+
+                    botoes.forEach(function (b) {
+                        if (b.dataset.state === 'approved') completos++;
+                        if (b.dataset.state === 'incomplete') incompletos++;
+                    });
+
+                    const valorTotal = card.querySelector('.valor-total');
+                    if (valorTotal) valorTotal.textContent = completos + '/' + total;
+
+                    const valorInc = card.querySelector('.valor-incompleto');
+                    if (valorInc) {
+                        valorInc.textContent = incompletos + ' inc.';
+                        valorInc.classList.toggle('hidden', incompletos === 0);
+                    }
+                });
+            }
+
+            document.querySelectorAll('[data-user][data-ref][data-state]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const userId = btn.dataset.user;
+                    const ref = btn.dataset.ref;
+                    const original = btn.dataset.original;
+                    const atual = btn.dataset.state;
+                    const proximo = ordemEstados[(ordemEstados.indexOf(atual) + 1) % ordemEstados.length];
                     const chave = userId + '-' + ref;
+                    const alterado = proximo !== original;
 
-                    // Sincroniza todas as instâncias do mesmo checkbox (mobile e desktop)
-                    document.querySelectorAll('.toggle-objetivo[data-user="' + userId + '"][data-ref="' + ref + '"]').forEach(function (el) {
-                        el.checked = checkbox.checked;
-                        const celEl = el.closest('.cel-objetivo');
-                        if (celEl) {
-                            if (checkbox.checked === original) {
-                                celEl.classList.remove('bg-[#FEF9C3]');
-                            } else {
-                                celEl.classList.add('bg-[#FEF9C3]');
-                            }
-                        }
+                    document.querySelectorAll('[data-user="' + userId + '"][data-ref="' + ref + '"]').forEach(function (el) {
+                        aplicarVisualBotao(el, proximo, alterado);
                     });
 
-                    // Atualiza os contadores locais do utilizador
-                    document.querySelectorAll('.user-card').forEach(function (card) {
-                        const userCheck = card.querySelector('.toggle-objetivo[data-user="' + userId + '"]');
-                        if (userCheck) {
-                            const valorTotal = card.querySelector('.valor-total');
-                            if (valorTotal) {
-                                const partes = valorTotal.textContent.split('/');
-                                let atual = parseInt(partes[0], 10) + (checkbox.checked ? 1 : -1);
-                                valorTotal.textContent = atual + '/' + partes[1].trim();
-                            }
-                        }
-                    });
+                    atualizarContadores(userId);
 
-                    if (checkbox.checked === original) {
+                    if (!alterado) {
                         pendentes.delete(chave);
                     } else {
                         pendentes.set(chave, {
                             user_id: parseInt(userId, 10),
                             reference: ref,
-                            value: checkbox.checked,
+                            status: proximo,
                         });
                     }
 
                     atualizarBarra();
-                });
-            });
-
-            // Manipulação da mudança de Categoria por Escuteiro
-            document.querySelectorAll('.select-categoria').forEach(function (select) {
-                select.addEventListener('change', function () {
-                    const userId = this.dataset.user;
-                    const novaCat = parseInt(this.value, 10);
-                    const routeUrl = this.dataset.route;
-
-                    // Sincroniza selects deste utilizador (mobile e desktop)
-                    document.querySelectorAll('.select-categoria[data-user="' + userId + '"]').forEach(function (s) {
-                        s.value = novaCat;
-                    });
-
-                    // Atualiza visualmente as checkboxes do utilizador
-                    document.querySelectorAll('.toggle-objetivo[data-user="' + userId + '"]').forEach(function (cb) {
-                        const catRef = parseInt(cb.dataset.categoria, 10);
-                        const ativa = catRef === novaCat;
-                        cb.disabled = !ativa;
-
-                        const cel = cb.closest('.cel-objetivo');
-                        if (cel) {
-                            if (ativa) {
-                                cel.classList.remove('opacity-30', 'bg-gray-50/70', 'bg-gray-100/70', 'pointer-events-none');
-                                cel.classList.add('cursor-pointer');
-                                cel.removeAttribute('title');
-                            } else {
-                                cel.classList.add('opacity-30', 'bg-gray-50/70', 'pointer-events-none');
-                                cel.classList.remove('cursor-pointer');
-                                cel.setAttribute('title', 'Bloqueado: selecione a Categoria ' + catRef + ' para editar');
-                            }
-                        }
-                    });
-
-                    // Envia AJAX para guardar na base de dados
-                    fetch(routeUrl, {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-CSRF-TOKEN': csrfToken,
-                        },
-                        body: JSON.stringify({
-                            user_id: parseInt(userId, 10),
-                            categoria: novaCat,
-                        }),
-                    }).then(function (res) {
-                        if (!res.ok) throw new Error('Falhou');
-                        return res.json();
-                    }).catch(function () {
-                        alert('Não foi possível gravar a alteração de categoria.');
-                    });
                 });
             });
 
@@ -382,6 +480,7 @@
                     headers: {
                         'Content-Type': 'application/json',
                         'X-CSRF-TOKEN': csrfToken,
+                        'Accept': 'application/json',
                     },
                     body: JSON.stringify({ changes: changes }),
                 })
@@ -391,20 +490,19 @@
                     })
                     .then(function () {
                         pendentes.forEach(function (mudanca) {
-                            document.querySelectorAll('.toggle-objetivo[data-user="' + mudanca.user_id + '"][data-ref="' + mudanca.reference + '"]').forEach(function (checkbox) {
-                                checkbox.dataset.original = mudanca.value ? '1' : '0';
-                                const cel = checkbox.closest('.cel-objetivo');
-                                if (cel) cel.classList.remove('bg-[#FEF9C3]');
+                            document.querySelectorAll('[data-user="' + mudanca.user_id + '"][data-ref="' + mudanca.reference + '"]').forEach(function (el) {
+                                el.dataset.original = mudanca.status;
+                                aplicarVisualBotao(el, mudanca.status, false);
                             });
                         });
                         pendentes.clear();
                         atualizarBarra();
-                        btnGuardar.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg> Enviar para a base de dados';
+                        btnGuardar.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg><span>Enviar para a base de dados</span>';
                     })
                     .catch(function () {
                         alert('Não foi possível gravar as alterações. Tenta outra vez.');
                         btnGuardar.disabled = false;
-                        btnGuardar.textContent = 'Enviar para a base de dados';
+                        btnGuardar.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" /></svg><span>Enviar para a base de dados</span>';
                     });
             });
         });

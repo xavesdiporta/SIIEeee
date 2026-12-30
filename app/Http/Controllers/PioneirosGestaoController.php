@@ -21,25 +21,16 @@ class PioneirosGestaoController extends Controller
         $pioneiros = User::membros()->where('seccao', 'pioneiros')->orderBy('name')->get() ?? collect();
 
         $matriz = ProgressNote::whereIn('user_id', $pioneiros->pluck('id'))
-            ->where('status', 'approved')
+            ->whereIn('status', ['approved', 'incomplete'])
             ->get()
             ->groupBy('user_id')
-            ->map(fn ($notas) => $notas->pluck('reference')->all());
-
-        $progressoEtapas = [];
-        foreach ($pioneiros as $pioneiro) {
-            $userRefs = $matriz[$pioneiro->id] ?? [];
-            $progressoEtapas[$pioneiro->id] = $this->calcularProgressoEtapas($userRefs);
-        }
+            ->map(fn ($notas) => $notas->pluck('status', 'reference')->all());
 
         return view('pages.dashboards.pioneiros', [
             'categorias' => $categorias,
-            'subcategorias' => $this->subcategorias(),
-            'refCategorias' => $this->refParaCategoria(),
             'totalRefsAll' => $totalRefsAll,
             'pioneiros' => $pioneiros,
             'matriz' => $matriz,
-            'progressoEtapas' => $progressoEtapas,
         ]);
     }
 
@@ -69,68 +60,18 @@ class PioneirosGestaoController extends Controller
         return back()->with('status', 'Pioneiro adicionado com sucesso.');
     }
 
-    public function toggleObjetivo(Request $request)
+    public function updateUser(Request $request, User $user)
     {
+        $pioneiro = User::membros()->where('seccao', 'pioneiros')->findOrFail($user->id);
+
         $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
-            'reference' => ['required', 'string', 'max:10'],
-            'value' => ['required', 'boolean'],
+            'nome' => ['required', 'string', 'max:255'],
         ]);
 
-        if ($validated['value']) {
-            ProgressNote::updateOrCreate(
-                ['user_id' => $validated['user_id'], 'reference' => $validated['reference']],
-                [
-                    'status' => 'approved',
-                    'category' => $this->categoriaDoRef($validated['reference']),
-                    'proposal' => '',
-                    'note' => '',
-                ]
-            );
-        } else {
-            ProgressNote::where('user_id', $validated['user_id'])
-                ->where('reference', $validated['reference'])
-                ->delete();
-        }
-
-        return response()->json(['ok' => true]);
-    }
-
-    public function toggleObjetivoBulk(Request $request)
-    {
-        $validated = $request->validate([
-            'changes' => ['required', 'array', 'min:1'],
-            'changes.*.user_id' => ['required', 'integer', 'exists:users,id'],
-            'changes.*.reference' => ['required', 'string', 'max:10'],
-            'changes.*.value' => ['required', 'boolean'],
+        $pioneiro->update([
+            'name' => $validated['nome'],
         ]);
 
-        try {
-            foreach ($validated['changes'] as $change) {
-                if ($change['value']) {
-                    ProgressNote::updateOrCreate(
-                        ['user_id' => $change['user_id'], 'reference' => $change['reference']],
-                        [
-                            'status' => 'approved',
-                            'category' => $this->categoriaDoRef($change['reference']),
-                            'proposal' => '',
-                            'note' => '',
-                        ]
-                    );
-                } else {
-                    ProgressNote::where('user_id', $change['user_id'])
-                        ->where('reference', $change['reference'])
-                        ->delete();
-                }
-            }
-        } catch (\Throwable $e) {
-            // TEMPORÁRIO — remover depois de encontrarmos o erro
-            return response()->json([
-                'ok' => false,
-                'error' => $e->getMessage(),
-            ], 500);
-        }
-
-        return response()->json(['ok' => true, 'count' => count($validated['changes'])]);
+        return back()->with('status', 'Nome do pioneiro atualizado com sucesso.');
     }
 }

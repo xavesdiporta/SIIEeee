@@ -61,6 +61,7 @@ Route::middleware([
     Route::prefix('alcateia')->name('alcateia.')->middleware(['seccao:lobitos'])->group(function () {
         Route::get('/dashboard', [LobitosGestaoController::class, 'index'])->name('dashboard');
         Route::post('/exploradores/gestao/user', [LobitosGestaoController::class, 'storeUser'])->name('lobitos-gestao.store-user');
+        Route::put('/lobitos/gestao/user/{user}', [LobitosGestaoController::class, 'updateUser'])->name('lobitos-gestao.update-user');
         Route::post('/exploradores/gestao/toggle', [LobitosGestaoController::class, 'toggleObjetivo'])->name('lobitos-gestao.toggle');
         Route::post('/exploradores/gestao/toggle-bulk', [LobitosGestaoController::class, 'toggleObjetivoBulk'])->name('lobitos-gestao.toggle-bulk');
         Route::post('/exploradores/gestao/set-categoria', [LobitosGestaoController::class, 'setCategoria'])->name('lobitos-gestao.set-categoria');
@@ -70,8 +71,9 @@ Route::middleware([
     Route::prefix('expedicao')->name('expedicao.')->middleware(['seccao:exploradores'])->group(function () {
         Route::get('/dashboard', [ExploradorgestaoController::class, 'index'])->name('dashboard');
         Route::post('/exploradores/gestao/user', [ExploradorgestaoController::class, 'storeUser'])->name('exploradores-gestao.store-user');
+        Route::put('/exploradores/gestao/user/{user}', [ExploradorgestaoController::class, 'updateUser'])->name('exploradores-gestao.update-user');
         Route::post('/exploradores/gestao/toggle', [ExploradorgestaoController::class, 'toggleObjetivo'])->name('exploradores-gestao.toggle');
-        Route::post('/exploradores/gestao/toggle-bulk', [ExploradorGestaoController::class, 'toggleObjetivoBulk'])->name('exploradores-gestao.toggle-bulk');
+        Route::post('/exploradores/gestao/toggle-bulk', [ExploradorgestaoController::class, 'toggleObjetivoBulk'])->name('exploradores-gestao.toggle-bulk');
         Route::post('/exploradores/gestao/set-categoria', [ExploradorgestaoController::class, 'setCategoria'])->name('exploradores-gestao.set-categoria');
 
         Route::get('/atas', [AtaController::class, 'index'])->name('atas');
@@ -81,7 +83,8 @@ Route::middleware([
     // 3ª Secção: Comunidade (Pioneiros)
     Route::prefix('comunidade')->name('comunidade.')->middleware(['seccao:pioneiros'])->group(function () {
         Route::get('/dashboard', [PioneirosGestaoController::class, 'index'])->name('dashboard');
-        Route::post('/pioneiros/gestao/user', [PioneirosgestaoController::class, 'storeUser'])->name('pioneiros-gestao.store-user');
+        Route::post('/pioneiros/gestao/user', [PioneirosGestaoController::class, 'storeUser'])->name('pioneiros-gestao.store-user');
+        Route::put('/pioneiros/gestao/user/{user}', [PioneirosGestaoController::class, 'updateUser'])->name('pioneiros-gestao.update-user');
         Route::post('/pioneiros/gestao/toggle', [PioneirosGestaoController::class, 'toggleObjetivo'])->name('pioneiros-gestao.toggle');
         Route::post('/pioneiros/gestao/toggle-bulk', [PioneirosGestaoController::class, 'toggleObjetivoBulk'])->name('pioneiros-gestao.toggle-bulk');
         Route::post('/pioneiros/gestao/set-categoria', [PioneirosGestaoController::class, 'setCategoria'])->name('pioneiros-gestao.set-categoria');

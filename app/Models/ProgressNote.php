@@ -16,6 +16,7 @@ class ProgressNote extends Model
         'reference',
         'proposal',
         'note',
+        'status',
     ];
 
     public function user(): BelongsTo

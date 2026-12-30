@@ -177,37 +177,27 @@ trait HasFaceisCategorias
     }
 
     /**
-     * Endpoint AJAX para alternar um objetivo individual de um escuteiro.
+     * Endpoint AJAX para alternar o estado de um objetivo individual de um escuteiro.
+     * Aceita 'status' ('none', 'incomplete', 'approved') ou 'value' (boolean, retrocompatível).
      */
     public function toggleObjetivo(Request $request)
     {
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'reference' => ['required', 'string', 'max:10'],
-            'value' => ['required', 'boolean'],
+            'status' => ['nullable', 'string', 'in:none,incomplete,approved'],
+            'value' => ['nullable', 'boolean'],
         ]);
 
-        if ($validated['value']) {
-            ProgressNote::updateOrCreate(
-                ['user_id' => $validated['user_id'], 'reference' => $validated['reference']],
-                [
-                    'status' => 'approved',
-                    'category' => $this->categoriaDoRef($validated['reference']),
-                    'proposal' => '',
-                    'note' => '',
-                ]
-            );
-        } else {
-            ProgressNote::where('user_id', $validated['user_id'])
-                ->where('reference', $validated['reference'])
-                ->delete();
-        }
+        $status = $validated['status'] ?? (($validated['value'] ?? false) ? 'approved' : 'none');
+        $this->aplicarEstadoObjetivo((int) $validated['user_id'], $validated['reference'], $status);
 
-        return response()->json(['ok' => true]);
+        return response()->json(['ok' => true, 'status' => $status]);
     }
 
     /**
      * Endpoint AJAX para alternar múltiplos objetivos em lote.
+     * Aceita 'status' ('none', 'incomplete', 'approved') ou 'value' (boolean, retrocompatível).
      */
     public function toggleObjetivoBulk(Request $request)
     {
@@ -215,27 +205,37 @@ trait HasFaceisCategorias
             'changes' => ['required', 'array', 'min:1'],
             'changes.*.user_id' => ['required', 'integer', 'exists:users,id'],
             'changes.*.reference' => ['required', 'string', 'max:10'],
-            'changes.*.value' => ['required', 'boolean'],
+            'changes.*.status' => ['nullable', 'string', 'in:none,incomplete,approved'],
+            'changes.*.value' => ['nullable', 'boolean'],
         ]);
 
         foreach ($validated['changes'] as $change) {
-            if ($change['value']) {
-                ProgressNote::updateOrCreate(
-                    ['user_id' => $change['user_id'], 'reference' => $change['reference']],
-                    [
-                        'status' => 'approved',
-                        'category' => $this->categoriaDoRef($change['reference']),
-                        'proposal' => '',
-                        'note' => '',
-                    ]
-                );
-            } else {
-                ProgressNote::where('user_id', $change['user_id'])
-                    ->where('reference', $change['reference'])
-                    ->delete();
-            }
+            $status = $change['status'] ?? (($change['value'] ?? false) ? 'approved' : 'none');
+            $this->aplicarEstadoObjetivo((int) $change['user_id'], $change['reference'], $status);
         }
 
         return response()->json(['ok' => true, 'count' => count($validated['changes'])]);
+    }
+
+    /**
+     * Grava ou remove o estado de um objetivo na tabela progress_notes.
+     */
+    protected function aplicarEstadoObjetivo(int $userId, string $reference, string $status): void
+    {
+        if (in_array($status, ['incomplete', 'approved'], true)) {
+            ProgressNote::updateOrCreate(
+                ['user_id' => $userId, 'reference' => $reference],
+                [
+                    'status' => $status,
+                    'category' => $this->categoriaDoRef($reference),
+                    'proposal' => '',
+                    'note' => '',
+                ]
+            );
+        } else {
+            ProgressNote::where('user_id', $userId)
+                ->where('reference', $reference)
+                ->delete();
+        }
     }
 }
